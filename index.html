@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LR Parser Studio — Compiler Construction</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow bg-glow--1"></div>
+  <div class="bg-glow bg-glow--2"></div>
+
+  <header class="header">
+    <div class="header__brand">
+      <span class="header__logo">LR</span>
+      <div>
+        <h1>LR Parser Studio</h1>
+        <p>Interactive LR(0) parsing — from grammar to parse stack</p>
+      </div>
+    </div>
+    <nav class="header__steps" aria-label="Workflow steps">
+      <button class="step-pill active" data-step="1">① Grammar</button>
+      <button class="step-pill" data-step="2">② Item Sets</button>
+      <button class="step-pill" data-step="3">③ Tables</button>
+      <button class="step-pill" data-step="4">④ Simulate</button>
+    </nav>
+  </header>
+
+  <main class="main">
+    <!-- STEP 1: GRAMMAR -->
+    <section class="panel active" id="panel-grammar">
+      <div class="panel-grid">
+        <div class="card card--editor">
+          <div class="card__header">
+            <h2>Define Your Grammar</h2>
+            <p>Use <code>A → α | β</code> format. Terminals are lowercase or quoted; non-terminals are uppercase.</p>
+          </div>
+
+          <div class="grammar-toolbar">
+            <label class="select-wrap">
+              <span>Example grammars</span>
+              <select id="exampleSelect">
+                <option value="custom">— Custom —</option>
+                <option value="expr">Arithmetic Expressions</option>
+                <option value="simple" selected>Simple (S → A a | b)</option>
+                <option value="parens">Balanced Parentheses</option>
+                <option value="ifelse">If-Else Statements</option>
+              </select>
+            </label>
+            <button class="btn btn--ghost" id="btnAddProduction" type="button">+ Add Rule</button>
+          </div>
+
+          <div class="grammar-editor" id="grammarEditor"></div>
+
+          <div class="card__footer">
+            <div class="info-chip">
+              <span class="info-chip__dot"></span>
+              Augmented start: <strong id="augmentedStart">S' → S</strong>
+            </div>
+            <button class="btn btn--primary" id="btnBuild" type="button">
+              Build LR(0) Automaton
+              <span class="btn__arrow">→</span>
+            </button>
+          </div>
+        </div>
+
+        <aside class="card card--help">
+          <h3>How LR Parsing Works</h3>
+          <ol class="help-list">
+            <li><strong>Augment</strong> the grammar with S' → S</li>
+            <li><strong>Build</strong> canonical LR(0) item sets via closure &amp; goto</li>
+            <li><strong>Fill</strong> ACTION (shift/reduce/accept) &amp; GOTO tables</li>
+            <li><strong>Parse</strong> input left-to-right using the stack</li>
+          </ol>
+          <div class="legend">
+            <div class="legend__item"><span class="dot dot--shift"></span> Shift — push state &amp; read symbol</div>
+            <div class="legend__item"><span class="dot dot--reduce"></span> Reduce — pop &amp; apply production</div>
+            <div class="legend__item"><span class="dot dot--accept"></span> Accept — successful parse</div>
+            <div class="legend__item"><span class="dot dot--error"></span> Error — conflict or invalid input</div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- STEP 2: ITEM SETS -->
+    <section class="panel" id="panel-items">
+      <div class="card">
+        <div class="card__header card__header--row">
+          <div>
+            <h2>Canonical LR(0) Item Sets</h2>
+            <p>Each state is a collection of dotted productions. Closure adds all items implied by a dot before a non-terminal.</p>
+          </div>
+          <span class="badge" id="stateCount">0 states</span>
+        </div>
+        <div class="item-sets" id="itemSets"></div>
+        <div class="empty-state hidden" id="itemsEmpty">
+          <p>Build the automaton from the Grammar tab first.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: TABLES -->
+    <section class="panel" id="panel-tables">
+      <div class="tables-grid">
+        <div class="card">
+          <div class="card__header card__header--row">
+            <div>
+              <h2>ACTION Table</h2>
+              <p>Maps (state, terminal) → shift / reduce / accept / error</p>
+            </div>
+            <div id="conflictBanner" class="conflict-banner hidden"></div>
+          </div>
+          <div class="table-scroll" id="actionTableWrap"></div>
+        </div>
+        <div class="card">
+          <div class="card__header">
+            <h2>GOTO Table</h2>
+            <p>Maps (state, non-terminal) → next state after reduce</p>
+          </div>
+          <div class="table-scroll" id="gotoTableWrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 4: SIMULATE -->
+    <section class="panel" id="panel-simulate">
+      <div class="simulate-grid">
+        <div class="card">
+          <div class="card__header">
+            <h2>Parse Input String</h2>
+            <p>Enter tokens separated by spaces (e.g. <code>id + id * id</code>)</p>
+          </div>
+          <div class="input-row">
+            <input type="text" id="inputString" class="input" placeholder="a a" value="a a" />
+            <button class="btn btn--primary" id="btnParse" type="button">Start Parsing</button>
+            <button class="btn btn--ghost" id="btnStep" type="button" disabled>Next Step</button>
+            <button class="btn btn--ghost" id="btnAuto" type="button" disabled>Auto ▶</button>
+            <button class="btn btn--ghost" id="btnReset" type="button" disabled>Reset</button>
+          </div>
+
+          <div class="parse-status" id="parseStatus">
+            <span class="parse-status__icon">◎</span>
+            <span id="parseStatusText">Ready — build tables and enter an input string</span>
+          </div>
+
+          <div class="stack-viz">
+            <h3>Parse Stack</h3>
+            <div class="stack-container" id="stackViz">
+              <div class="stack-placeholder">Stack will appear here during parsing</div>
+            </div>
+          </div>
+
+          <div class="input-pointer">
+            <h3>Input Remaining</h3>
+            <div class="token-stream" id="inputViz"></div>
+          </div>
+        </div>
+
+        <div class="card card--trace">
+          <div class="card__header card__header--row">
+            <h2>Step-by-Step Trace</h2>
+            <span class="badge" id="stepCounter">Step 0</span>
+          </div>
+          <div class="trace-log" id="traceLog">
+            <p class="trace-placeholder">Parsing steps will be logged here…</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>LR(0) Parser — Compiler Construction Project</span>
+    <span>HTML · CSS · JavaScript</span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
